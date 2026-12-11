@@ -1,0 +1,44 @@
+---
+title: "week1 recall"
+author: "wanda"
+date: "2026-12-03"
+output: html_document
+---
+
+## load packages
+```{r}
+library(sf)
+library(tmap)
+library(RSQLite)
+library(readr)
+```
+## Load the CSV
+```{r}
+mycsv<-readr::read_csv("prac1-data/fly-tipping-borough-edit.csv")
+```
+## load spatial data
+```{r}
+list.files("prac1-data/statistical-gis-boundaries-london", pattern = "\\.shp$", recursive = TRUE, full.names = TRUE)
+shape<-sf::st_read("prac1-data/statistical-gis-boundaries-london/ESRI/London_Borough_Excluding_MHW.shp")
+sf::st_crs(shape)
+dplyr::glimpse(mycsv)
+```
+
+## join data
+```{r}
+shape_joined<-dplyr::left_join(shape, mycsv, by = c("GSS_CODE" = "code"))
+nrow(shape_joined)
+sum(is.na(shape_joined$year_2011_12))
+```
+
+## map
+```{r}
+tm_shape(shape_joined) +
+tm_polygons(fill = "year_2011_12", fill.legend = tm_legend(title = "Fly-tipping actions 2011-12"))
+
+```
+## export
+```{r}
+sf::st_write(shape_joined, "prac1-data/flytipping.gpkg", layer = "london_fly_tipping", delete_layer = TRUE)
+
+```

@@ -1,0 +1,60 @@
+---
+title: "practical2"
+author: "wanda"
+date: "2026-10-25"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+##objects and assignment
+```{r}
+A<-5
+B<-8
+C<-A+B
+C
+ls()
+rm(A)
+ls()
+```
+```{r}
+numbers<-c(2,4,6,8,10)
+mean(numbers)
+```
+## Basic plotting
+```{r}
+Data1<-c(1:100)
+Data2<-c(101:200)
+plot(Data1,Data2,col="red")
+```
+```{r}
+Data3<-rnorm(100,mean=53,sd=34)
+Data4<-rnorm(100,mean=64,sd=14)
+plot(Data3,Data4,col="blue")
+```
+
+```{r}
+numbers<-c(10,20,30)
+cities<-c("London","Paris","Tokyo")
+
+df<-data.frame(city=cities,population=numbers)
+
+df
+```
+##2.4.8
+```{r}
+df<-data.frame(city=c("London","Paris","Tokyo"),
+               population=c(10,20,30),
+               area=c(100,200,300))
+df
+df[1,2]
+```
+```{r}
+mean(df$population)
+```
+```{r}
+df %>% dplyr::select(city,area)
+```
+

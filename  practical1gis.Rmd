@@ -1,0 +1,80 @@
+---
+title: "CASA0005practical1"
+author: "wanda"
+date: "2026-10-22"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Load packages
+```{r}
+library(sf)
+library(tmaptools)
+library(RSQLite)
+library(readr)
+```
+
+## Load CSV data
+```{r}
+mycsv<-readr::read_csv("prac1-data/fly-tipping-borough-edit.csv")
+```
+## Load spatial data
+```{r}
+list.files("prac1-data/statistical-gis-boundaries-london",
+           pattern = "\\.shp$",
+           recursive = TRUE,
+           full.names = TRUE)
+```
+```{r}
+shape<-sf::st_read("prac1-data/statistical-gis-boundaries-london/ESRI/London_Borough_Excluding_MHW.shp")
+names(shape)
+sf::st_crs(shape)
+plot(sf::st_geometry(shape))
+```
+## Join data
+```{r}
+names(shape)
+names(mycsv)
+shape_joined<-dplyr::left_join(shape,mycsv,by=c("GSS_CODE"="code"))
+nrow(shape_joined)
+names(shape_joined)
+sum(is.na(shape_joined$year_2012_13))
+```
+
+##Create a thematic map
+```{r}
+tmap::tmap_mode("plot")
+tmap::tm_shape(shape_joined)+
+  tmap::tm_polygons(
+    fill="year_2011_12",
+    fill.legend = tmap::tm_legend(
+      title="Total actions taken (2011-12)"
+    ))+
+  tmap::tm_scalebar(position = c("left","bottom")) + 
+  tmap::tm_compass(position = c("right", "top")) + 
+  tmap::tm_title("Fly-tipping actions, London 2011-12")
+
+```
+## Export data
+```{r}
+sf::st_write(shape_joined,
+             "prac1-data/flytipping.gpkg",
+             layer="london_boroughs_fly_tipping",
+             delete_layer = TRUE)
+```
+```{r}
+con<-DBI::dbConnect(RSQLite::SQLite(),
+                    "prac1-data/flytipping.gpkg")
+DBI::dbListTables(con)
+```
+```{r}
+DBI::dbWriteTable(con,
+                  "original_csv",
+                  mycsv,
+                  overwrite=TRUE)
+DBI::dbDisconnect(con)
+```
+

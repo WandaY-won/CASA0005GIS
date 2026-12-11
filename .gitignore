@@ -48,3 +48,8 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+# data folders - too big for GitHub
+prac1-data/*
+prac2_data/*
+prac3_data/*
+.DS_Store

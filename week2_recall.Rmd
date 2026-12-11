@@ -1,0 +1,222 @@
+---
+title: "week2_recall"
+author: "wanda"
+date: "2026-12-04"
+output: html_document
+---
+
+## load packages
+```{r}
+library(tmap)
+library(tmaptools)
+library(sf)
+library(tidyverse)
+library(janitor)
+```
+## load data
+```{r}
+EW <- st_read("prac2_data/LAD_Dec_2015_FCB_GB_2022_-5677438911922075002/LAD_Dec_2015_FCB_GB.shp")
+LondonData <- read_csv("prac2_data/ward-profiles-excel-version.csv", 
+                       locale = locale(encoding = "latin1"),
+                       na = "n/a")
+glimpse(LondonData)
+```
+## examine the data
+```{r}
+Datatypelist <- LondonData %>% 
+  summarise_all(class) %>% 
+  pivot_longer(everything(),
+               names_to = "All_variables",
+               values_to = "Variable_class")
+
+Datatypelist
+```
+
+## London boroughs only
+```{r}
+LondonBoroughs <- LondonData %>% 
+  filter(str_detect(`New code`, "^E09")) %>% 
+distinct()
+```
+
+## select & rename columns
+```{r}
+Londonboroughs_contains <- LondonBoroughs %>% 
+  dplyr::select(contains("expectancy"),
+                contains("obese - 2011/12 to 2013/14"),
+                contains("Ward name"))
+
+LondonBoroughs <- LondonBoroughs %>% 
+  dplyr::rename(Borough = `Ward name`) %>% 
+  clean_names()
+```
+
+## new columns
+```{r}
+Life_expectancy <- LondonBoroughs %>% 
+  mutate(averagelifeexpectancy = (female_life_expectancy_2009_13 + male_life_expectancy_2009_13)/2) %>% 
+  mutate(normalisedlifeexpectancy = averagelifeexpectancy / mean(averagelifeexpectancy)) %>% 
+  dplyr::select(new_code,
+                borough,
+                averagelifeexpectancy,
+                normalisedlifeexpectancy) %>% 
+  arrange(desc(normalisedlifeexpectancy))
+```
+
+## above/ below UK average
+```{r}
+Life_expectancy3 <- Life_expectancy %>% 
+  mutate(UKdiff = averagelifeexpectancy - 81.16) %>% 
+  mutate(across(where(is.numeric), round, 3)) %>% 
+  mutate(across(UKdiff, round, 0)) %>% 
+  mutate(UKcompare = case_when(averagelifeexpectancy >= 81 ~ str_c("equal or above UK average by", 
+                                                                   UKdiff,
+                                                                   "years",
+                                                                   sep = " "),
+                               TRUE ~ str_c("below UK average by",
+                                            UKdiff,
+                                            "years",
+                                            sep = " ")))
+  Life_expectancy3
+```
+
+##plot
+```{r}
+plot(LondonBoroughs$male_life_expectancy_2009_13,
+     LondonBoroughs$percent_children_in_reception_year_who_are_obese_2011_12_to_2013_14)
+```
+
+## pull out london
+```{r}
+LondonMap <- EW %>% filter(str_detect(lad15cd, "^E09"))
+qtm(LondonMap)
+```
+## join Data
+```{r}
+LondonData <- clean_names(LondonData)
+BoroughDataMap <- EW %>% 
+  clean_names() %>% 
+  filter(str_detect(lad15cd, "^E09")) %>% left_join(., LondonData, by = c("lad15cd" = "new_code")) %>% distinct(., lad15cd, .keep_all = TRUE)
+```
+
+
+## quick choropleth map
+```{r}
+tmap_mode("plot")
+qtm(BoroughDataMap,
+    fill = "rate_of_job_seekers_allowance_jsa_claimants_2015")
+```
+
+## create a basemap
+```{r}
+  tm_shape(BoroughDataMap) +
+  tm_polygons(fill = "rate_of_job_seekers_allowance_jsa_claimants_2015",
+              fill.scale = tm_scale_intervals(values = "brewer.bu_pu",
+                                              style = "jenks"),
+              fill_alpha = 0.5,
+              fill.legend = tm_legend(title = "rate of claimants 2015",
+                                      size = 0.8))+
+  tm_compass(type = "arrow", position = c("left", "bottom")) + 
+  tm_scalebar(position = c("left", "bottom"))+
+  tm_title("Job seekers' Allowance Claimants", 
+            size = 2,
+            position = c("center", "top"))
+```
+
+##interactive map
+```{r}
+BoroughDataMap84 <- BoroughDataMap %>% 
+  st_transform(., 4326)
+
+tmap_mode("view")
+
+tm_shape(BoroughDataMap84) +
+  tm_polygons(fill = "rate_of_job_seekers_allowance_jsa_claimants_2015",
+              fill.scale = tm_scale_intervals(values = "brewer.bu_pu",
+                                              style = "jenks"),
+              fill_alpha = 0.5,
+              fill.legend = tm_legend(title = "Job seekers' Allowance Clainmants",
+                                      size = 0.8)) +
+  tm_basemap(server = "OpenStreetMap") +
+  tm_compass(type = "arrow", position = c("left", "bottom")) +
+  tm_scalebar(position = c("left", "bottom")) +
+  tm_title("Job seekers' Allowance Claimants",
+           size = 2,
+           position = c("center", "top"))
+```
+
+## life expectancy map
+```{r}
+Life_expectancy4 <- Life_expectancy %>%
+  mutate(UKdiff = averagelifeexpectancy-81.16)%>%
+  mutate(across(is.numeric, round, 3))%>%
+  mutate(across(UKdiff, round, 0))
+```
+
+
+```{r}
+Life_expectancy4map <- EW %>% 
+  inner_join(., 
+             Life_expectancy4,
+             by = c("lad15cd" = "new_code")) %>% 
+  distinct(., lad15cd,
+           .keep_all = TRUE)
+
+tmap_mode("plot")
+
+  tm_shape(Life_expectancy4map) +
+  tm_polygons(fill = "UKdiff", 
+              fill.scale = tm_scale_intervals(values = "brewer.bu_pu",
+                                              style = "jenks"),
+              fill_alpha = 0.5,
+              fill.legend = tm_legend(title = "Number of years",
+                                      size = 0.8)) +
+  tm_compass(position = c("left", "bottom")) +
+  tm_scalebar(position = c("left", "bottom")) +
+  tm_title("Difference in life expectancy",
+           size = 2,
+           position = c("center", "top"))
+  
+```
+
+## tidy data
+```{r}
+flytipping1 <- read_csv("https://data.london.gov.uk/download/fly-tipping-incidents/536278ff-a391-4f20-bc79-9e705c9b3ec0/fly-tipping-borough.csv", 
+                       col_types = cols(
+                         code = col_character(),
+                         area = col_character(),
+                         year = col_character(),
+                         total_incidents = col_number(),
+                         total_action_taken = col_number(),
+                         warning_letters = col_number(),
+                         fixed_penalty_notices = col_number(),
+                         statutory_notices = col_number(),
+                         formal_cautions = col_number(),
+                         injunctions = col_number(),
+                         prosecutions = col_number()
+                       ))
+
+view(flytipping1)
+
+flytipping_long <- flytipping1 %>% 
+  pivot_longer(
+  cols = 4:11,
+  names_to = "tipping_type",
+  values_to = "count"
+)
+
+view(flytipping_long)
+```
+```{r}
+flytipping2 <- flytipping1[,1:4]
+flytipping_wide <- flytipping_long %>% 
+  pivot_wider(
+  id_cols = 1:2,
+  names_from = c(year,tipping_type),
+  names_sep = "_",
+  values_from = count
+)
+
+view(flytipping_wide)
+```
+
